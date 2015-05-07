@@ -1,1 +1,1 @@
-The main target architecture is AMD64, but I plan on supporting plain IA-32 and ARM (at least the RPi) in the future.
+The main target architecture is AMD64, but I plan on supporting IA-32 and ARM (at least the RPi) in the future.

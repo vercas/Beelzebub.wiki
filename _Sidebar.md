@@ -1,4 +1,4 @@
 [Home](Home)
 ***
-[Architectures](Architectures)
+[Architectures](Architectures)  
 [Specifications](Specifications)

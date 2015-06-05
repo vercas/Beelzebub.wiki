@@ -1,3 +1,3 @@
-![Virtual Memory Layout diagram](http://s.vercas.com/hgr61)
+![Virtual Memory Layout diagram](http://s.vercas.com/xni31)
 
 To do: Perhaps explain further?

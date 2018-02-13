@@ -5,7 +5,9 @@
     * Read/write callback?
 * Fixed size instructions
 
+Instruction list
 * add, sub
 * mul, div
 * xor, and, or, nand, nor
 * left shift, right shift (arithmetic and logical), rotate
+* if, goto

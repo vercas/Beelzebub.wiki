@@ -54,3 +54,4 @@ Level 4 sandboxes are virtual machines, and their hypervisor is the host process
 | Wide support in hardware | Transitions will be most expensive |
 | No address space collisions | Uses most system resources |
 | Extensible to full hypervisor | Takes time and effort to implement |
+| Fine grained control over virtually everything | |

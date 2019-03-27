@@ -1,12 +1,13 @@
 IPC endpoints in Beelzebub are represented via _handles_.  
 A handle is an integer that makes sense only in the context of a handle table.  
-Each handle table will contain two types of handles: local and remote.  
-Local handles only make sense to the owner of the handle table, and remote handles point to local handles *in another handle table*.  
+Each handle table will contain references to handles in other handle tables.  
 
 **Note**: The following definitions will help understand this document more easily:
 * **Handle**: An IPC endpoint, represented by an integer.  
 * **Hart**: A _har_dware _t_hread, such as a hyperthread in an Intel CPU with Hyperthreading, or a CPU core in a multi-core package, or the CPU in a single-core package. Term borrowed from Risc-V specs.  
 * **Hazard pointer**: [Andrei Alexandrescu's article](http://www.drdobbs.com/lock-free-data-structures-with-hazard-po/184401890) on the matter explains this.  
+
+## Structures
 
 ### Handle domain
 
@@ -51,6 +52,16 @@ When a hart wants to determine if a handle table or handle table entry is in use
 
 ### Handle Tables
 
+```cpp
+struct HandleTable
+{
+    HandleDomain * Domain;
+    HandleTableEntry * FreeList; // Null when the table is full.
+    size_t Length; // Number of entries in the table (of any type).
+    HandleTableEntry[0] Entries; // The actual entries in the table.
+};
+```
+
 A handle table is an array of handle table entries, which can either be local, remote, retired, or unallocated.  
 The unallocated entries form a singly-linked list, which is a stack of free handles.  
 
@@ -61,30 +72,66 @@ Handle table resizing is still to be determined. Current plan involves using pag
 *Note*: `CompactPointer<T>` represents a pointer that is as compact as possible, e.g. 48 bits on AMD64.
 
 ```cpp
-struct HandleTableEntry // 64-bit version, for 48-bit pointers
+struct HandleTableEntry
 {
     uint16_t Type : 2, ACL : 14;
-
-    union
-    {
-        struct // local handle
-        {
-            CompactPointer<HandleTableEntry> References;
-            uint64_t Generation;
-        };
-
-        struct // remote handle
-        {
-            CompactPointer<HandleTableEntry> NextReference;
-            uint16_t Generation;
-            CompactPointer<HandleTableEntry> PreviousReference;
-            HandleTableEntry * Target;
-        };
-
-        struct // unallocated handle
-        {
-            uinthandle_t NextFree;
-        };
-    };
+    CompactPointer<HandleTableEntry> OtherEntry; // A reference to either the next free entry, or the remote entry referenced by a local entry, or a local entry referenced by a remote entry...
+    uint32_t OtherHandle, Generation;
 } __packed(1);
+```
+
+This structure should be 16 bytes in size (for 64-bit architectures) and doesn't really need full 16-byte atomic operations, because hazard handles will be used to ensure the entry is not reused.  
+Layout on 32-bit architectures is to be determined.  
+
+***
+
+## Operations
+
+### Hazard Handles
+
+### Handle Tables
+
+### Handle Table Entries
+
+In a fresh handle table, all the entries form a stack of free entries (they are *unallocated*).  
+The following pseudocode shows how operations are implemented for handle table entries:
+
+```
+bool AllocateHandle(HandleTable * tab, uint32_t & han, uint32_t & gen)
+{
+    HandleTableEntry * entry = AtomicRead(&tab->FreeList), * next;
+
+    EngageHazardHandle(tab->Domain);
+
+    while (entry != NULL)
+    {
+        SetHazardHandle(entry, tab->Domain);
+        //  Now this entry cannot transition to the unallocated type.
+
+        if (entry->Type != Unallocated)
+            continue;
+        //  This entry has been used between reading it off the top of the free list and setting the hazard handle.
+
+        next = entry->OtherEntry.Load();
+        //  No transitions to unallocated means this won't change.
+
+        if (CompareAndSwap(&tab->FreeList, &entry, next))
+        {
+            entry->OtherEntry.Store(null);
+            
+            han = entry - tab->Entries;
+            gen = entry->Generation; // This was incremented when unallocated.
+
+            ReleaseHazardHandle();
+
+            return true;
+        }
+    }
+
+    ReleaseHazardHandle();
+
+    // TODO: Enlarge handle table? Check some limits?
+
+    return false;
+}
 ```

@@ -58,3 +58,33 @@ Handle table resizing is still to be determined. Current plan involves using pag
 
 ### Handle Table Entries
 
+*Note*: `CompactPointer<T>` represents a pointer that is as compact as possible, e.g. 48 bits on AMD64.
+
+```cpp
+struct HandleTableEntry // 64-bit version, for 48-bit pointers
+{
+    uint16_t Type : 2, ACL : 14;
+
+    union
+    {
+        struct // local handle
+        {
+            CompactPointer<HandleTableEntry> References;
+            uint64_t Generation;
+        };
+
+        struct // remote handle
+        {
+            CompactPointer<HandleTableEntry> NextReference;
+            uint16_t Generation;
+            CompactPointer<HandleTableEntry> PreviousReference;
+            HandleTableEntry * Target;
+        };
+
+        struct // unallocated handle
+        {
+            uinthandle_t NextFree;
+        };
+    };
+} __packed(1);
+```

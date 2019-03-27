@@ -4,7 +4,7 @@ Each handle table will contain references to handles in other handle tables.
 
 **Note**: The following definitions will help understand this document more easily:
 * **Handle**: An IPC endpoint, represented by an integer.  
-* **Hart**: A _har_dware _t_hread, such as a hyperthread in an Intel CPU with Hyperthreading, or a CPU core in a multi-core package, or the CPU in a single-core package. Term borrowed from Risc-V specs.  
+* **Hart**: A **har**dware **t**hread, such as a hyperthread in an Intel CPU with Hyperthreading, or a CPU core in a multi-core package, or the CPU in a single-core package. Term borrowed from Risc-V specs.  
 * **Hazard pointer**: [Andrei Alexandrescu's article](http://www.drdobbs.com/lock-free-data-structures-with-hazard-po/184401890) on the matter explains this.  
 
 ## Structures
@@ -96,7 +96,7 @@ Layout on 32-bit architectures is to be determined.
 In a fresh handle table, all the entries form a stack of free entries (they are *unallocated*).  
 The following pseudocode shows how operations are implemented for handle table entries:
 
-```
+```cpp
 bool AllocateHandle(HandleTable * tab, uint32_t & han, uint32_t & gen)
 {
     HandleTableEntry * entry = AtomicRead(&tab->FreeList), * next;

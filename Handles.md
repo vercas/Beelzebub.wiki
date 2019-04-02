@@ -87,6 +87,8 @@ Layout on 32-bit architectures is to be determined.
 
 ## Operations
 
+*Note*: `CompareAndSwap(T * value, T * expected, T desired)` is the signature used in the pseudocode below for compare-and-swap operations.
+
 ### Hazard Handles
 
 ### Handle Tables
@@ -133,5 +135,49 @@ bool AllocateHandle(HandleTable * tab, uint32_t & han, uint32_t & gen)
     // TODO: Enlarge handle table? Check some limits?
 
     return false;
+}
+
+bool DeallocateHandle(HandleTable * tab, uint32_t han, uint32_t * gen)
+{
+    if (han >= tab->Length)
+        return false;
+
+    HandleTableEntry * entry = tab->Entries + han; // Doesn't need to be read atomically at once.
+    uint16_t type = entry->Type;
+
+    if (type == Retired || type == Unallocated)
+        return false;
+    //  This handle has been freed or is in the process of being freed.
+
+    if (gen != NULL && *gen != entry->Generation)
+        return false;
+    //  If the handle generation is known, it's checked to make sure the right handle is deallocated.
+
+    EngageHazardHandle(tab->Domain);
+    SetHazardHandle(entry, tab->Domain);
+    //  Now the handle cannot be unallocated.
+
+    type = AtomicRead(entry->Type);
+
+    do
+    {
+        if (type == Local || type == Remote)
+            continue; // This causes the CAS.
+        if (gen == NULL || *gen == AtomicRead(entry->Generation))
+            continue;
+        //  So if this either a local or remote handle of the specified generation, CAS is attempted.
+        //  Otherwise this handle is either deallocating, unallocated, or le wrong generation.
+
+        ReleaseHazardHandle();
+
+        return false;
+    } while (!CompareAndSwap(&entry->Type, &type, Retired));
+
+    ReleaseHazardHandle();
+    //  At this point, this hart is retiring this handle. No hazard needed.
+
+    
+
+    return true;
 }
 ```

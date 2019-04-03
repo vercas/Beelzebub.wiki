@@ -173,10 +173,13 @@ bool DeallocateHandle(HandleTable * tab, uint32_t han, uint32_t * gen)
         return false;
     } while (!CompareAndSwap(&entry->Type, &type, Retired));
 
-    ReleaseHazardHandle();
-    //  At this point, this hart is retiring this handle. No hazard needed.
+    //  At this point, this hart is retiring this handle. Hazard point will be switched.
 
+    HandleTableEntry * other = tab->OtherEntry.Load(); // Doesn't need to be read atomically at once.
     
+    SetHazardHandle(other);
+
+    ReleaseHazardHandle();
 
     return true;
 }
